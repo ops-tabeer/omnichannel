@@ -16,7 +16,8 @@ class Public::Api::V1::Inboxes::ContactsController < Public::Api::V1::InboxesCon
   def update
     contact_identify_action = ContactIdentifyAction.new(
       contact: @contact_inbox.contact,
-      params: permitted_params.to_h.deep_symbolize_keys.except(:identifier)
+      params: permitted_params.to_h.deep_symbolize_keys.except(:identifier),
+      verified: @hmac_verified.present?
     )
     render json: contact_identify_action.perform
   end
@@ -31,15 +32,14 @@ class Public::Api::V1::Inboxes::ContactsController < Public::Api::V1::InboxesCon
     return if params[:identifier_hash].blank? && !@inbox_channel.hmac_mandatory
     raise StandardError, 'HMAC failed: Invalid Identifier Hash Provided' unless valid_hmac?
 
+    @hmac_verified = true
     @contact_inbox.update(hmac_verified: true) if @contact_inbox.present?
   end
 
   def valid_hmac?
-    params[:identifier_hash] == OpenSSL::HMAC.hexdigest(
-      'sha256',
-      @inbox_channel.hmac_token,
-      params[:identifier].to_s
-    )
+    expected_hash = OpenSSL::HMAC.hexdigest('sha256', @inbox_channel.hmac_token, params[:identifier].to_s)
+    # constant-time compare, so the hash cannot be guessed from response timings
+    ActiveSupport::SecurityUtils.secure_compare(params[:identifier_hash].to_s, expected_hash)
   end
 
   def permitted_params

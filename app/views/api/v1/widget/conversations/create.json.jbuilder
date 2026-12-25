@@ -8,4 +8,10 @@ json.messages do
   end
 end
 json.custom_attributes @conversation.custom_attributes
-json.contact @conversation.contact
+# Only what the widget needs, as in contacts/show: typed details may match another customer.
+json.contact do
+  json.id @conversation.contact.id
+  json.has_email @conversation.contact.email.present?
+  json.has_name @conversation.contact.name.present?
+  json.has_phone_number @conversation.contact.phone_number.present?
+end

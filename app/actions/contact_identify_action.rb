@@ -5,9 +5,13 @@
 # But, In case of contact merge during prechat form contact update.
 # We don't want to update the name of the identified original contact.
 
+#
+# verified: true only when the caller proved who the visitor is (set_user / public API with a
+# valid identifier_hash). Unproven details must never join the visitor to an identified contact.
+
 class ContactIdentifyAction
   include UrlHelper
-  pattr_initialize [:contact!, :params!, { retain_original_contact_name: false, discard_invalid_attrs: false }]
+  pattr_initialize [:contact!, :params!, :verified!, { retain_original_contact_name: false, discard_invalid_attrs: false }]
 
   def perform
     @attributes_to_update = [:identifier, :name, :email, :phone_number]
@@ -72,6 +76,12 @@ class ContactIdentifyAction
   def merge_contacts?(existing_contact, key)
     return if existing_contact.blank?
 
+    if !verified && unproven_join?(existing_contact)
+      # Leave the detail out (it is unique per account) and carry on, without revealing it is known.
+      @attributes_to_update.delete(key)
+      return false
+    end
+
     return true if params[:identifier].blank?
 
     # we want to prevent merging contacts with different identifiers
@@ -82,6 +92,18 @@ class ContactIdentifyAction
     end
 
     true
+  end
+
+  # Unproven details never join two contacts when either belongs to an identified or verified customer:
+  # the target would expose its chats, and a verified visitor would carry its verified session across.
+  def unproven_join?(existing_contact)
+    return false if existing_contact.id == @contact.id
+
+    protected_contact?(existing_contact) || protected_contact?(@contact)
+  end
+
+  def protected_contact?(contact)
+    contact.identifier.present? || contact.contact_inboxes.exists?(hmac_verified: true)
   end
 
   # case: contact 1: email: 1@test.com, phone: 123456789
