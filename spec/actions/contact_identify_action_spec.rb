@@ -29,9 +29,8 @@ describe ContactIdentifyAction do
     end
 
     it 'merge deeply nested additional attributes' do
-      create(:contact, account: account, identifier: '', email: 'test@test.com',
-                       additional_attributes: { location: 'Bengaulru', company_name: 'Meta', social_profiles: { linkedin: 'saras' } })
-      params = { email: 'test@test.com', additional_attributes: { social_profiles: { twitter: 'saras' } } }
+      contact.update!(additional_attributes: { location: 'Bengaulru', company_name: 'Meta', social_profiles: { linkedin: 'saras' } })
+      params = { additional_attributes: { social_profiles: { twitter: 'saras' } } }
       result = described_class.new(contact: contact, params: params, verified: true).perform
       expect(result.additional_attributes['social_profiles']).to eq({ 'linkedin' => 'saras', 'twitter' => 'saras' })
     end
@@ -59,13 +58,16 @@ describe ContactIdentifyAction do
     end
 
     context 'when contact with same email exists' do
-      it 'merges the current contact to email contact' do
+      it 'does not join the email contact, even when verified, and holds the email back' do
         existing_email_contact = create(:contact, account: account, email: 'test@test.com', name: 'old name')
         params = { name: 'new name', email: 'test@test.com' }
-        result = described_class.new(contact: contact, params: params, verified: true).perform
-        expect(result.id).to eq existing_email_contact.id
+        action = described_class.new(contact: contact, params: params, verified: true)
+        result = action.perform
+        expect(result.id).to eq contact.id
         expect(result.name).to eq 'new name'
-        expect { contact.reload }.to raise_error(ActiveRecord::RecordNotFound)
+        expect(result.email).not_to eq 'test@test.com'
+        expect(existing_email_contact.reload.name).to eq 'old name'
+        expect(action.unconfirmed_details).to eq(email: 'test@test.com')
       end
 
       it 'will not merge the current contact to email contact if identifier of email contact is different' do
@@ -79,13 +81,15 @@ describe ContactIdentifyAction do
     end
 
     context 'when contact with same phone_number exists' do
-      it 'merges the current contact to phone_number contact' do
+      it 'does not join the phone_number contact, even when verified, and holds the phone back' do
         existing_phone_number_contact = create(:contact, account: account, phone_number: '+919999888877')
         params = { phone_number: '+919999888877' }
-        result = described_class.new(contact: contact, params: params, verified: true).perform
-        expect(result.id).to eq existing_phone_number_contact.id
-        expect(result.name).to eq existing_phone_number_contact.name
-        expect { contact.reload }.to raise_error(ActiveRecord::RecordNotFound)
+        action = described_class.new(contact: contact, params: params, verified: true)
+        result = action.perform
+        expect(result.id).to eq contact.id
+        expect(result.phone_number).to be_nil
+        expect(Contact.exists?(existing_phone_number_contact.id)).to be(true)
+        expect(action.unconfirmed_details).to eq(phone_number: '+919999888877')
       end
 
       it 'will not merge the current contact to phone contact if identifier of phone contact is different' do
@@ -119,10 +123,10 @@ describe ContactIdentifyAction do
 
     context 'when retain_original_contact_name is set to true' do
       it 'will not update the name of the existing contact' do
-        existing_email_contact = create(:contact, account: account, name: 'old name', email: 'test@test.com')
-        params = { email: 'test@test.com', name: 'new name' }
+        existing_identified_contact = create(:contact, account: account, name: 'old name', identifier: 'test_id')
+        params = { identifier: 'test_id', name: 'new name' }
         result = described_class.new(contact: contact, params: params, verified: true, retain_original_contact_name: true).perform
-        expect(result.id).to eq existing_email_contact.id
+        expect(result.id).to eq existing_identified_contact.id
         expect(result.name).to eq 'old name'
         expect { contact.reload }.to raise_error(ActiveRecord::RecordNotFound)
       end
@@ -191,12 +195,26 @@ describe ContactIdentifyAction do
         expect(action.unconfirmed_details).to eq(phone_number: '+971500000044')
       end
 
-      it 'still merges into the matching contact when the details are verified' do
+      it 'does not merge on a phone number even when the identifier is verified' do
         plain_contact = create(:contact, account: account, identifier: nil, email: nil, phone_number: '+971500000045')
 
-        result = described_class.new(contact: contact, params: { phone_number: '+971500000045' }, verified: true).perform
+        action = described_class.new(contact: contact, params: { identifier: 'own-id', phone_number: '+971500000045' }, verified: true)
+        result = action.perform
 
-        expect(result.id).to eq(plain_contact.id)
+        expect(result.id).to eq(contact.id)
+        expect(result.identifier).to eq('own-id')
+        expect(plain_contact.reload.identifier).to be_nil
+        expect(action.unconfirmed_details).to eq(phone_number: '+971500000045')
+      end
+
+      it 'does not merge on an identifier that is not verified' do
+        identified_contact = create(:contact, account: account, identifier: 'someone-else')
+
+        result = described_class.new(contact: contact, params: { identifier: 'someone-else' }, verified: false).perform
+
+        expect(result.id).to eq(contact.id)
+        expect(result.identifier).to be_nil
+        expect(Contact.exists?(identified_contact.id)).to be(true)
       end
     end
   end

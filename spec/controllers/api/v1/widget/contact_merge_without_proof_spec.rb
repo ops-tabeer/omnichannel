@@ -197,6 +197,31 @@ RSpec.describe 'Widget contact merge without proof', type: :request do
       expect(widget_messages_body(contact_inbox_guest)).not_to include('+971500000055')
     end
 
+    [%w[phone phone_number +971500000055], %w[email email plain-person@example.com]].each do |label, key, value|
+      it "does not join on set_user with a valid proof and that #{label}" do
+        guest_conversation = create(:conversation, account: account, inbox: inbox, contact: contact_guest,
+                                                   contact_inbox: contact_inbox_guest)
+        sent = broadcasts_to(contact_inbox_guest) do
+          patch '/api/v1/widget/contact/set_user',
+                headers: { 'X-Auth-Token' => token_for(contact_inbox_guest) },
+                params: { website_token: web_widget.website_token, identifier: 'user-g', identifier_hash: hash_for('user-g') }.merge(key => value),
+                as: :json
+          expect(response).to have_http_status(:success)
+          expect_no_trace_of(response.body, plain)
+          start_chat(contact_inbox_guest, { name: 'Guest' }, 'after sign in')
+        end
+
+        expect(contact_inbox_guest.reload.contact_id).to eq(contact_guest.id)
+        expect(contact_guest.reload.identifier).to eq('user-g')
+        expect(plain.reload.identifier).to be_nil
+        expect_no_trace_of(response.body, plain)
+        expect_no_trace_of(widget_messages_body(contact_inbox_guest), plain)
+        expect(sent).to include('conversation.created')
+        expect_no_trace_of(sent, plain)
+        expect(agent_notes(guest_conversation).join).to include(value)
+      end
+    end
+
     it 'does not join a verified visitor who types that phone' do
       start_chat(contact_inbox_a, { name: 'Customer A', phone_number: '+971500000055' }, 'A hello')
 
@@ -239,6 +264,21 @@ RSpec.describe 'Widget contact merge without proof', type: :request do
       expect(response).to have_http_status(:success)
       expect(new_browser.reload.contact_id).to eq(contact_b.id)
       expect(visible_message_texts(new_browser)).to include('B secret booking details')
+    end
+
+    it 'joins B on a second browser when set_user also sends B own email and phone, with no unconfirmed note' do
+      new_browser = create(:contact_inbox, contact: create(:contact, account: account), inbox: inbox)
+
+      patch '/api/v1/widget/contact/set_user',
+            headers: { 'X-Auth-Token' => token_for(new_browser) },
+            params: { website_token: web_widget.website_token, identifier: 'user-b', identifier_hash: hash_for('user-b'),
+                      email: b_email, phone_number: b_phone },
+            as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(new_browser.reload.contact_id).to eq(contact_b.id)
+      expect(contact_b.reload.attributes.slice('email', 'phone_number')).to eq('email' => b_email, 'phone_number' => b_phone)
+      expect(Message.where(conversation_id: contact_b.conversations.select(:id), private: true)).to be_empty
     end
 
     it 'keeps the chat a guest started after the guest signs in with a valid proof' do
