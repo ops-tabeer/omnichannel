@@ -7,14 +7,18 @@
 
 #
 # verified: true only when the caller proved who the visitor is (set_user / public API with a
-# valid identifier_hash). Unproven details must never join the visitor to an identified contact.
+# valid identifier_hash). Unproven details never join the visitor to another contact: a value that
+# belongs to another contact is left out and kept in unconfirmed_details for the caller to show agents.
 
 class ContactIdentifyAction
   include UrlHelper
   pattr_initialize [:contact!, :params!, :verified!, { retain_original_contact_name: false, discard_invalid_attrs: false }]
 
+  attr_reader :unconfirmed_details
+
   def perform
     @attributes_to_update = [:identifier, :name, :email, :phone_number]
+    @unconfirmed_details = {}
 
     ActiveRecord::Base.transaction do
       merge_if_existing_identified_contact
@@ -76,9 +80,8 @@ class ContactIdentifyAction
   def merge_contacts?(existing_contact, key)
     return if existing_contact.blank?
 
-    if !verified && unproven_join?(existing_contact)
-      # Leave the detail out (it is unique per account) and carry on, without revealing it is known.
-      @attributes_to_update.delete(key)
+    if !verified && existing_contact.id != @contact.id
+      hold_back(key)
       return false
     end
 
@@ -94,16 +97,10 @@ class ContactIdentifyAction
     true
   end
 
-  # Unproven details never join two contacts when either belongs to an identified or verified customer:
-  # the target would expose its chats, and a verified visitor would carry its verified session across.
-  def unproven_join?(existing_contact)
-    return false if existing_contact.id == @contact.id
-
-    protected_contact?(existing_contact) || protected_contact?(@contact)
-  end
-
-  def protected_contact?(contact)
-    contact.identifier.present? || contact.contact_inboxes.exists?(hmac_verified: true)
+  # Leave the value out (it is unique per account) and carry on, without revealing it is known.
+  def hold_back(key)
+    @attributes_to_update.delete(key)
+    @unconfirmed_details[key] = params[key] if %i[email phone_number].include?(key)
   end
 
   # case: contact 1: email: 1@test.com, phone: 123456789

@@ -47,6 +47,32 @@ RSpec.describe 'Widget contact merge without proof', type: :request do
     response.parsed_body['payload'].pluck('content')
   end
 
+  # Everything sent to this visitor's realtime channel while the block runs, as JSON text.
+  def broadcasts_to(contact_inbox, &)
+    sent = []
+    allow(ActionCable.server).to receive(:broadcast) do |token, payload|
+      sent << payload.to_json if token == contact_inbox.pubsub_token
+    end
+    perform_enqueued_jobs(only: ActionCableBroadcastJob, &)
+    sent.join("\n")
+  end
+
+  def widget_messages_body(contact_inbox)
+    get '/api/v1/widget/messages',
+        headers: { 'X-Auth-Token' => token_for(contact_inbox) },
+        params: { website_token: web_widget.website_token },
+        as: :json
+    response.body
+  end
+
+  def expect_no_trace_of(text_blob, person)
+    [person.name, person.email, person.phone_number].compact.each { |value| expect(text_blob).not_to include(value) }
+  end
+
+  def agent_notes(conversation)
+    conversation.messages.where(private: true).pluck(:content)
+  end
+
   def expect_not_joined
     expect_both_contacts_kept
     expect(visible_message_texts(contact_inbox_a)).not_to include('B secret booking details')
@@ -60,9 +86,12 @@ RSpec.describe 'Widget contact merge without proof', type: :request do
 
   describe 'pre-chat form with another identified customer details' do
     it 'does not join A to B when A types B phone' do
-      start_chat(contact_inbox_a, { name: 'Customer A', phone_number: b_phone }, 'A hello')
+      sent = broadcasts_to(contact_inbox_a) { start_chat(contact_inbox_a, { name: 'Customer A', phone_number: b_phone }, 'A hello') }
 
       expect(response).to have_http_status(:success)
+      expect_no_trace_of(response.body, contact_b)
+      expect(sent).to include('conversation.created')
+      expect_no_trace_of(sent, contact_b)
       expect_not_joined
       expect(visible_message_texts(contact_inbox_b)).not_to include('A hello')
       expect(contact_a.reload.phone_number).to be_nil
@@ -70,6 +99,14 @@ RSpec.describe 'Widget contact merge without proof', type: :request do
       a_conversation = Conversation.find_by!(contact_inbox_id: contact_inbox_a.id)
       expect(a_conversation.contact_id).to eq(contact_a.id)
       expect(a_conversation.messages.pluck(:content)).to include('A hello')
+    end
+
+    it 'keeps the phone A typed for the agent only' do
+      start_chat(contact_inbox_a, { name: 'Customer A', phone_number: b_phone }, 'A hello')
+
+      a_conversation = Conversation.find_by!(contact_inbox_id: contact_inbox_a.id)
+      expect(agent_notes(a_conversation).join).to include(b_phone)
+      expect(widget_messages_body(contact_inbox_a)).not_to include(b_phone)
     end
 
     it 'does not join A to B when A types B email' do
@@ -95,6 +132,7 @@ RSpec.describe 'Widget contact merge without proof', type: :request do
       expect(response).to have_http_status(:success)
       expect_not_joined
       expect(contact_a.reload.email).to be_nil
+      expect(agent_notes(conversation_a).join).to include(b_email)
     end
   end
 
@@ -130,17 +168,40 @@ RSpec.describe 'Widget contact merge without proof', type: :request do
     end
   end
 
-  describe 'verified visitor with a plain contact phone' do
-    it 'does not join A to a plain WhatsApp contact' do
-      whatsapp_inbox = create(:channel_api, account: account).inbox
-      plain = create(:contact, account: account, identifier: nil, email: nil, phone_number: '+971500000066')
-      create(:contact_inbox, contact: plain, inbox: whatsapp_inbox, hmac_verified: false)
+  describe 'details of a plain contact (WhatsApp only, no identifier)' do
+    let!(:plain) do
+      create(:contact, account: account, name: 'Plain WhatsApp Person', identifier: nil, email: 'plain-person@example.com',
+                       phone_number: '+971500000055')
+    end
 
-      start_chat(contact_inbox_a, { name: 'Customer A', phone_number: '+971500000066' }, 'A hello')
+    before { create(:contact_inbox, contact: plain, inbox: create(:channel_api, account: account).inbox, hmac_verified: false) }
+
+    it 'does not join a guest who types that phone, and leaks nothing to the guest' do
+      sent = broadcasts_to(contact_inbox_guest) { start_chat(contact_inbox_guest, { name: 'Guest', phone_number: '+971500000055' }, 'hi') }
+
+      expect(response).to have_http_status(:success)
+      expect(contact_inbox_guest.reload.contact_id).to eq(contact_guest.id)
+      expect(Contact.exists?(plain.id)).to be(true)
+      expect(contact_guest.reload.phone_number).to be_nil
+      expect_no_trace_of(response.body, plain)
+      expect(sent).to include('conversation.created')
+      expect_no_trace_of(sent, plain)
+      expect_no_trace_of(widget_messages_body(contact_inbox_guest), plain)
+    end
+
+    it 'shows the typed phone to the agent only' do
+      start_chat(contact_inbox_guest, { name: 'Guest', phone_number: '+971500000055' }, 'hi')
+
+      guest_conversation = Conversation.find_by!(contact_inbox_id: contact_inbox_guest.id)
+      expect(agent_notes(guest_conversation)).to include(a_string_including('+971500000055', 'not confirmed'))
+      expect(widget_messages_body(contact_inbox_guest)).not_to include('+971500000055')
+    end
+
+    it 'does not join a verified visitor who types that phone' do
+      start_chat(contact_inbox_a, { name: 'Customer A', phone_number: '+971500000055' }, 'A hello')
 
       expect(response).to have_http_status(:success)
       expect(contact_inbox_a.reload.contact_id).to eq(contact_a.id)
-      expect(Contact.exists?(plain.id)).to be(true)
       expect(plain.reload.identifier).to be_nil
     end
   end
@@ -165,17 +226,6 @@ RSpec.describe 'Widget contact merge without proof', type: :request do
 
       expect(response).to have_http_status(:success)
       expect(contact_guest.reload.phone_number).to eq('+971500000077')
-    end
-
-    it 'still joins a guest to a plain WhatsApp contact with that phone' do
-      whatsapp_inbox = create(:channel_api, account: account).inbox
-      plain = create(:contact, account: account, identifier: nil, email: nil, phone_number: '+971500000055')
-      create(:contact_inbox, contact: plain, inbox: whatsapp_inbox, hmac_verified: false)
-
-      start_chat(contact_inbox_guest, { name: 'Guest', phone_number: '+971500000055' }, 'hi')
-
-      expect(response).to have_http_status(:success)
-      expect(contact_inbox_guest.reload.contact_id).to eq(plain.id)
     end
 
     it 'shows the earlier chat when B signs in with a valid proof on a second browser' do

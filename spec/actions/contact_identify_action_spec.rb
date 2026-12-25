@@ -179,14 +179,24 @@ describe ContactIdentifyAction do
         expect(Contact.exists?(verified_contact.id)).to be(true)
       end
 
-      it 'still merges into a plain contact with no identifier and no verified inbox' do
+      it 'does not merge into a plain contact either, and keeps the typed value as unconfirmed' do
         plain_contact = create(:contact, account: account, identifier: nil, email: nil, phone_number: '+971500000044')
         create(:contact_inbox, contact: plain_contact, inbox: inbox, hmac_verified: false)
 
-        result = described_class.new(contact: contact, params: { phone_number: '+971500000044' }, verified: false).perform
+        action = described_class.new(contact: contact, params: { phone_number: '+971500000044' }, verified: false)
+        result = action.perform
+
+        expect(result.id).to eq(contact.id)
+        expect(Contact.exists?(plain_contact.id)).to be(true)
+        expect(action.unconfirmed_details).to eq(phone_number: '+971500000044')
+      end
+
+      it 'still merges into the matching contact when the details are verified' do
+        plain_contact = create(:contact, account: account, identifier: nil, email: nil, phone_number: '+971500000045')
+
+        result = described_class.new(contact: contact, params: { phone_number: '+971500000045' }, verified: true).perform
 
         expect(result.id).to eq(plain_contact.id)
-        expect(Contact.exists?(contact.id)).to be(false)
       end
     end
   end

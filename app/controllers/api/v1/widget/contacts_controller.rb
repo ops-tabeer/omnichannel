@@ -42,6 +42,7 @@ class Api::V1::Widget::ContactsController < Api::V1::Widget::BaseController
       discard_invalid_attrs: true
     )
     @contact = contact_identify_action.perform
+    note_unconfirmed_details(conversation, contact_identify_action.unconfirmed_details)
   end
 
   def a_different_contact?
