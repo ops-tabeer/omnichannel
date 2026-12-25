@@ -71,9 +71,10 @@ RSpec.describe '/api/v1/widget/conversations/toggle_typing', type: :request do
       expect(response).to have_http_status(:success)
       json_response = response.parsed_body
       expect(json_response['id']).not_to be_nil
-      expect(json_response['contact']['email']).to eq 'contact-email@chatwoot.com'
-      expect(json_response['contact']['phone_number']).to eq '+919745313456'
-      expect(json_response['contact']['name']).to eq 'contact-name'
+      contact.reload
+      expect(contact.email).to eq 'contact-email@chatwoot.com'
+      expect(contact.phone_number).to eq '+919745313456'
+      expect(contact.name).to eq 'contact-name'
     end
 
     it 'creates a conversation with correct message and custom attributes' do
@@ -106,12 +107,12 @@ RSpec.describe '/api/v1/widget/conversations/toggle_typing', type: :request do
       expect(response).to have_http_status(:success)
       json_response = response.parsed_body
       expect(json_response['id']).not_to be_nil
-      expect(json_response['contact']['email']).to be_nil
-      expect(json_response['contact']['name']).to eq 'alphy'
+      expect(contact.reload.email).to be_nil
+      expect(contact.name).to eq 'alphy'
       expect(json_response['messages'][0]['content']).to eq 'This is a test message'
     end
 
-    it 'does not update the name if the contact already exist' do
+    it 'does not join the visitor to an existing contact by typed email' do
       existing_contact = create(:contact, account: account, email: 'contact-email@chatwoot.com')
 
       post '/api/v1/widget/conversations',
@@ -133,10 +134,12 @@ RSpec.describe '/api/v1/widget/conversations/toggle_typing', type: :request do
       expect(response).to have_http_status(:success)
       json_response = response.parsed_body
       expect(json_response['id']).not_to be_nil
-      expect(json_response['contact']['email']).to eq existing_contact.email
-      expect(json_response['contact']['name']).not_to eq 'contact-name'
-      expect(json_response['contact']['phone_number']).to eq '+919745313456'
-      expect(json_response['custom_attributes']['order_id']).to eq '12345'
+      existing_contact.reload
+      expect(existing_contact.attributes.slice('email', 'name', 'phone_number'))
+        .to eq('email' => 'contact-email@chatwoot.com', 'name' => existing_contact.name, 'phone_number' => nil)
+      expect(existing_contact.name).not_to eq 'contact-name'
+      expect(contact.reload.attributes.slice('email', 'phone_number')).to eq('email' => nil, 'phone_number' => '+919745313456')
+      expect(Conversation.find_by!(display_id: json_response['id'], account_id: account.id).contact_id).to eq(contact.id)
       expect(json_response['messages'][0]['content']).to eq 'This is a test message'
     end
 

@@ -6,7 +6,7 @@ class Api::V1::Widget::ContactsController < Api::V1::Widget::BaseController
   def show; end
 
   def update
-    identify_contact(@contact)
+    identify_contact(@contact, update_params, verified: false)
   end
 
   def set_user
@@ -21,7 +21,8 @@ class Api::V1::Widget::ContactsController < Api::V1::Widget::BaseController
 
     @contact_inbox.update(hmac_verified: true) if should_verify_hmac?
 
-    identify_contact(contact)
+    # validate_hmac has already rejected a wrong hash, so a checked hash here is a valid proof.
+    identify_contact(contact, permitted_params, verified: should_verify_hmac?)
   end
 
   # TODO : clean up this with proper routes delete contacts/custom_attributes
@@ -33,13 +34,15 @@ class Api::V1::Widget::ContactsController < Api::V1::Widget::BaseController
 
   private
 
-  def identify_contact(contact)
+  def identify_contact(contact, contact_params, verified:)
     contact_identify_action = ContactIdentifyAction.new(
       contact: contact,
-      params: permitted_params.to_h.deep_symbolize_keys,
+      params: contact_params.to_h.deep_symbolize_keys,
+      verified: verified,
       discard_invalid_attrs: true
     )
     @contact = contact_identify_action.perform
+    note_unconfirmed_details(conversation, contact_identify_action.unconfirmed_details)
   end
 
   def a_different_contact?
@@ -62,15 +65,18 @@ class Api::V1::Widget::ContactsController < Api::V1::Widget::BaseController
   end
 
   def valid_hmac?
-    params[:identifier_hash] == OpenSSL::HMAC.hexdigest(
-      'sha256',
-      @web_widget.hmac_token,
-      params[:identifier].to_s
-    )
+    expected_hash = OpenSSL::HMAC.hexdigest('sha256', @web_widget.hmac_token, params[:identifier].to_s)
+    # constant-time compare, so the hash cannot be guessed from response timings
+    ActiveSupport::SecurityUtils.secure_compare(params[:identifier_hash].to_s, expected_hash)
   end
 
   def permitted_params
     params.permit(:website_token, :identifier, :identifier_hash, :email, :name, :avatar_url, :phone_number, custom_attributes: {},
                                                                                                             additional_attributes: {})
+  end
+
+  # Only set_user, with its proof, may set the identifier.
+  def update_params
+    permitted_params.except(:identifier, :identifier_hash)
   end
 end
