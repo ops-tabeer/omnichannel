@@ -27,6 +27,6 @@ module JivoAgentable
   end
 
   def agent_model
-    self.class.respond_to?(:default_model) ? self.class.default_model : 'gpt-4.1-mini'
+    self.class.respond_to?(:default_model) ? self.class.default_model : Jivo::ModelSettings.default_model
   end
 end
