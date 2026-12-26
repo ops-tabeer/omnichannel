@@ -90,10 +90,20 @@ class Jivo::Assistant::AgentRunnerService
   end
 
   def build_state(full_history: [])
-    state = { account_id: assistant.account_id, assistant_id: assistant.id, assistant_config: assistant.config, citations: [] }
+    state = { account_id: assistant.account_id, assistant_id: assistant.id, assistant_config: assistant.config, citations: [],
+              time_zone: prompt_time_zone }
     apply_conversation_state!(state) if conversation
     apply_preloaded_knowledge!(state, full_history) if conversation || full_history.any?
     state
+  end
+
+  # The inbox time zone (Inbox > Business Hours) when set, else the account reporting time zone, else UTC.
+  # UTC is the inbox default, so it counts as "not set" there.
+  def prompt_time_zone
+    inbox_zone = conversation&.inbox&.timezone
+    return inbox_zone if inbox_zone.present? && inbox_zone != 'UTC'
+
+    assistant.account.reporting_timezone.presence || 'UTC'
   end
 
   def apply_conversation_state!(state)

@@ -11,18 +11,21 @@ class Api::V1::Widget::ConversationsController < Api::V1::Widget::BaseController
       process_update_contact
       @conversation = create_conversation
       conversation.messages.create!(message_params)
+      note_unconfirmed_details(conversation, @contact_identify_action.unconfirmed_details)
       # TODO: Temporary fix for message type cast issue, since message_type is returning as string instead of integer
       conversation.reload
     end
   end
 
   def process_update_contact
-    @contact = ContactIdentifyAction.new(
+    @contact_identify_action = ContactIdentifyAction.new(
       contact: @contact,
       params: { email: contact_email, phone_number: contact_phone_number, name: contact_name },
+      verified: false,
       retain_original_contact_name: true,
       discard_invalid_attrs: true
-    ).perform
+    )
+    @contact = @contact_identify_action.perform
   end
 
   def update_last_seen

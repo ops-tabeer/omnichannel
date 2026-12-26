@@ -45,6 +45,21 @@ class Api::V1::Widget::BaseController < ApplicationController
     }
   end
 
+  # Details left out of the contact (they belong to another contact) are kept for agents as a
+  # private note. Private notes never reach the widget (REST, realtime or conversation payloads).
+  def note_unconfirmed_details(target_conversation, details)
+    return if target_conversation.blank? || details.blank?
+
+    typed = details.map { |key, value| "#{I18n.t("conversations.widget.unconfirmed_labels.#{key}")} #{value}" }.join(', ')
+    target_conversation.messages.create!(
+      account_id: target_conversation.account_id,
+      inbox_id: target_conversation.inbox_id,
+      message_type: :outgoing,
+      private: true,
+      content: I18n.t('conversations.widget.unconfirmed_contact_details', details: typed)
+    )
+  end
+
   def contact_email
     permitted_params.dig(:contact, :email)&.downcase
   end

@@ -1,4 +1,6 @@
 class Jivo::Prompts::ScenarioPrompt
+  include Jivo::Prompts::Concerns::CurrentTimeFormatter
+
   pattr_initialize [:scenario!, :state]
 
   def render
@@ -22,6 +24,7 @@ class Jivo::Prompts::ScenarioPrompt
       - Do not use markdown, lists, or bullets.
       - If you cannot complete the task, transfer back to the main agent rather than guessing.
 
+      #{current_time_section}
       #{conversation_section}
       #{tools_section}
     PROMPT

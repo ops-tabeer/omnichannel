@@ -264,7 +264,7 @@ RSpec.describe '/api/v1/widget/messages', type: :request do
     end
 
     context 'when put request is made with existing email' do
-      it 'updates message in conversation and deletes the current contact' do
+      it 'updates the message but keeps the visitor on their own contact' do
         message = create(:message, account: account, content_type: 'input_email', inbox: web_widget.inbox, conversation: conversation)
         email = Faker::Internet.email
         existing_contact = create(:contact, account: account, email: email, name: 'John Doe')
@@ -276,11 +276,13 @@ RSpec.describe '/api/v1/widget/messages', type: :request do
 
         expect(response).to have_http_status(:success)
         message.reload
+        expect(message.submitted_email).to eq(email)
         expect(existing_contact.reload.name).to eq('John Doe')
-        expect { contact.reload }.to raise_error(ActiveRecord::RecordNotFound)
+        expect(contact.reload.email).not_to eq(email)
+        expect(conversation.messages.where(private: true).pluck(:content).join).to include(email)
       end
 
-      it 'ignores the casing of email, updates message in conversation and deletes the current contact' do
+      it 'ignores the casing of email and keeps the visitor on their own contact' do
         message = create(:message, content_type: 'input_email', account: account, inbox: web_widget.inbox, conversation: conversation)
         email = Faker::Internet.email
         create(:contact, account: account, email: email)
@@ -292,7 +294,8 @@ RSpec.describe '/api/v1/widget/messages', type: :request do
 
         expect(response).to have_http_status(:success)
         message.reload
-        expect { contact.reload }.to raise_error(ActiveRecord::RecordNotFound)
+        expect(contact.reload.email).not_to eq(email.downcase)
+        expect(conversation.messages.where(private: true).pluck(:content).join).to include(email.downcase)
       end
     end
   end

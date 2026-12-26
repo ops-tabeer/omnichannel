@@ -24,6 +24,7 @@ RSpec.describe '/api/v1/widget/contacts', type: :request do
       before do
         allow(ContactIdentifyAction).to receive(:new).and_return(identify_action)
         allow(identify_action).to receive(:perform).and_return(contact)
+        allow(identify_action).to receive(:unconfirmed_details).and_return({})
       end
 
       it 'calls contact identify' do
@@ -33,7 +34,8 @@ RSpec.describe '/api/v1/widget/contacts', type: :request do
               as: :json
 
         expect(response).to have_http_status(:success)
-        expected_params = { contact: contact, params: params, discard_invalid_attrs: true }
+        # identifier is only accepted by set_user; update details are never treated as proven
+        expected_params = { contact: contact, params: params.except(:identifier), verified: false, discard_invalid_attrs: true }
         expect(ContactIdentifyAction).to have_received(:new).with(expected_params)
         expect(identify_action).to have_received(:perform)
       end
@@ -146,6 +148,7 @@ RSpec.describe '/api/v1/widget/contacts', type: :request do
       before do
         allow(ContactIdentifyAction).to receive(:new).and_return(identify_action)
         allow(identify_action).to receive(:perform).and_return(contact)
+        allow(identify_action).to receive(:unconfirmed_details).and_return({})
       end
 
       it 'returns success when correct identifier hash is provided' do

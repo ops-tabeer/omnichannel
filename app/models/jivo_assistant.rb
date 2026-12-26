@@ -58,18 +58,8 @@ class JivoAssistant < ApplicationRecord
   ON_LIMIT_ACTIONS = [IDLE_ACTION_HANDOFF, ON_LIMIT_ACTION_NONE].freeze
   DEFAULT_ON_LIMIT_ACTION = IDLE_ACTION_HANDOFF
 
-  NON_VISION_MODEL_PATTERNS = [
-    /\Agpt-3\.5/i,
-    /\Atext-/i,
-    /\Ao1-mini/i,
-    /\Agpt-4-0314/i,
-    /\Agpt-4-0613/i,
-    /-instruct\z/i,
-    /-nano\b/i
-  ].freeze
-
   def model
-    openai_model.presence || 'gpt-4.1-mini'
+    openai_model.presence || Jivo::ModelSettings.default_model
   end
 
   def effective_openai_api_key
@@ -79,7 +69,7 @@ class JivoAssistant < ApplicationRecord
   end
 
   def vision_capable?
-    NON_VISION_MODEL_PATTERNS.none? { |pattern| pattern.match?(model) }
+    Jivo::ModelSettings.vision_capable?(model)
   end
 
   def temperature_value

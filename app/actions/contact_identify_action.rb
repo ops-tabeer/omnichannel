@@ -5,17 +5,26 @@
 # But, In case of contact merge during prechat form contact update.
 # We don't want to update the name of the identified original contact.
 
+#
+# verified: true only when the caller proved the identifier (set_user / public API with a valid
+# identifier_hash). Only a verified identifier joins the visitor to another contact. The proof signs
+# the identifier alone, so an email or phone number that belongs to another contact never joins:
+# it is left out and kept in unconfirmed_details for the caller to show agents.
+
 class ContactIdentifyAction
   include UrlHelper
-  pattr_initialize [:contact!, :params!, { retain_original_contact_name: false, discard_invalid_attrs: false }]
+  pattr_initialize [:contact!, :params!, :verified!, { retain_original_contact_name: false, discard_invalid_attrs: false }]
+
+  attr_reader :unconfirmed_details
 
   def perform
     @attributes_to_update = [:identifier, :name, :email, :phone_number]
+    @unconfirmed_details = {}
 
     ActiveRecord::Base.transaction do
       merge_if_existing_identified_contact
-      merge_if_existing_email_contact
-      merge_if_existing_phone_number_contact
+      hold_back_if_used_by_another_contact(:email, existing_email_contact)
+      hold_back_if_used_by_another_contact(:phone_number, existing_phone_number_contact)
       update_contact
     end
     @contact
@@ -28,22 +37,16 @@ class ContactIdentifyAction
   end
 
   def merge_if_existing_identified_contact
-    return unless merge_contacts?(existing_identified_contact, :identifier)
+    existing_contact = existing_identified_contact
+    return if existing_contact.blank? || existing_contact.id == @contact.id
+    return hold_back(:identifier) unless verified
 
-    process_contact_merge(existing_identified_contact)
+    process_contact_merge(existing_contact)
   end
 
-  def merge_if_existing_email_contact
-    return unless merge_contacts?(existing_email_contact, :email)
-
-    process_contact_merge(existing_email_contact)
-  end
-
-  def merge_if_existing_phone_number_contact
-    return unless merge_contacts?(existing_phone_number_contact, :phone_number)
-    return unless mergable_phone_contact?
-
-    process_contact_merge(existing_phone_number_contact)
+  # Checked after the identifier merge, so a value of the contact the visitor just joined is kept.
+  def hold_back_if_used_by_another_contact(key, existing_contact)
+    hold_back(key) if existing_contact.present? && existing_contact.id != @contact.id
   end
 
   def process_contact_merge(mergee_contact)
@@ -69,32 +72,10 @@ class ContactIdentifyAction
     @existing_phone_number_contact ||= account.contacts.find_by(phone_number: params[:phone_number])
   end
 
-  def merge_contacts?(existing_contact, key)
-    return if existing_contact.blank?
-
-    return true if params[:identifier].blank?
-
-    # we want to prevent merging contacts with different identifiers
-    if existing_contact.identifier.present? && existing_contact.identifier != params[:identifier]
-      # we will remove attribute from update list
-      @attributes_to_update.delete(key)
-      return false
-    end
-
-    true
-  end
-
-  # case: contact 1: email: 1@test.com, phone: 123456789
-  # params: email: 2@test.com, phone: 123456789
-  # we don't want to overwrite 1@test.com since email parameter takes higer priority
-  def mergable_phone_contact?
-    return true if params[:email].blank?
-
-    if existing_phone_number_contact.email.present? && existing_phone_number_contact.email != params[:email]
-      @attributes_to_update.delete(:phone_number)
-      return false
-    end
-    true
+  # Leave the value out (it is unique per account) and carry on, without revealing it is known.
+  def hold_back(key)
+    @attributes_to_update.delete(key)
+    @unconfirmed_details[key] = params[key] if %i[email phone_number].include?(key)
   end
 
   def update_contact

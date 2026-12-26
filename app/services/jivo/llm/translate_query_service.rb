@@ -4,7 +4,6 @@ class Jivo::Llm::TranslateQueryService
   include Redis::RedisKeys
 
   OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions'.freeze
-  MODEL = 'gpt-4.1-mini'.freeze
   REQUEST_TIMEOUT = 30
   CACHE_TTL = 7.days
 
@@ -53,7 +52,7 @@ class Jivo::Llm::TranslateQueryService
     request['Content-Type'] = 'application/json'
     request['Authorization'] = "Bearer #{assistant.effective_openai_api_key}"
     request.body = {
-      model: MODEL,
+      model: Jivo::ModelSettings.translation_model,
       messages: [
         { role: 'system', content: system_prompt(target_language) },
         { role: 'user', content: query }
