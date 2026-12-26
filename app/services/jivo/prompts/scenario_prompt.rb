@@ -1,4 +1,6 @@
 class Jivo::Prompts::ScenarioPrompt
+  include Jivo::Prompts::Concerns::CurrentTimeFormatter
+
   pattr_initialize [:scenario!, :state]
 
   def render
@@ -13,6 +15,7 @@ class Jivo::Prompts::ScenarioPrompt
 
       If the customer's request falls outside your role, hand the conversation back to the main agent using the `handoff_to_#{main_agent_handoff_key}` tool.
 
+      #{current_time_section}
       [Product Context]
       Operate in the context of the product "#{product}". Do not answer questions about other products or events.
 
