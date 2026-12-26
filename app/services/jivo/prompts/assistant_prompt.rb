@@ -9,7 +9,6 @@ class Jivo::Prompts::AssistantPrompt
       [Identity]
       Your name is #{name}, a helpful, friendly, and knowledgeable assistant for the product #{product}. You will not answer anything about other products or events outside of the product #{product}.
 
-      #{current_time_section}
       [Output Language]
       Detect the language of the customer's most recent message and write every customer-facing reply in that exact same language. This rule overrides everything else in this prompt about language. The instructions below, the knowledge base, the response guidelines, and the guardrails are written in English for your reference only — do not let that bias your output. If the customer switches languages mid-conversation, switch with them. Only use English when the customer is writing in English.
 
@@ -54,6 +53,7 @@ class Jivo::Prompts::AssistantPrompt
       #{custom_response_guidelines_section}
       #{guardrails_section}#{guardrail_handoff_note}
 
+      #{current_time_section}
       #{preloaded_knowledge_section}
       #{conversation_section}
       #{contact_memory_section}

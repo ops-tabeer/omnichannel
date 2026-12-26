@@ -38,6 +38,11 @@ RSpec.describe Jivo::ModelSettings do
     end
   end
 
+  it 'ignores surrounding spaces in a setting' do
+    set_config('JIVO_UTILITY_MODEL', '  gpt-4o-mini ')
+    expect(described_class.utility_model).to eq('gpt-4o-mini')
+  end
+
   describe 'assistants' do
     let(:assistant) { create(:jivo_assistant) }
 

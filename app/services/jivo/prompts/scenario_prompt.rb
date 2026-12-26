@@ -15,7 +15,6 @@ class Jivo::Prompts::ScenarioPrompt
 
       If the customer's request falls outside your role, hand the conversation back to the main agent using the `handoff_to_#{main_agent_handoff_key}` tool.
 
-      #{current_time_section}
       [Product Context]
       Operate in the context of the product "#{product}". Do not answer questions about other products or events.
 
@@ -25,6 +24,7 @@ class Jivo::Prompts::ScenarioPrompt
       - Do not use markdown, lists, or bullets.
       - If you cannot complete the task, transfer back to the main agent rather than guessing.
 
+      #{current_time_section}
       #{conversation_section}
       #{tools_section}
     PROMPT

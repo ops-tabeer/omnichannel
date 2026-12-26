@@ -45,6 +45,6 @@ module Jivo::ModelSettings
   end
 
   def setting(name, fallback)
-    InstallationConfig.find_by(name: name)&.value.presence || fallback
+    InstallationConfig.find_by(name: name)&.value.to_s.strip.presence || fallback
   end
 end

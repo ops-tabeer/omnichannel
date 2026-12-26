@@ -2,7 +2,8 @@ module Jivo::Prompts::Concerns::CurrentTimeFormatter
   private
 
   # The model has no clock, so every reply prompt states the current date and time in the
-  # time zone resolved for the conversation (state[:time_zone]).
+  # time zone resolved for the conversation (state[:time_zone]). It changes every minute, so
+  # prompts render it near the end, after the fixed text OpenAI can cache.
   def current_time_section
     zone = ActiveSupport::TimeZone[state_time_zone] || ActiveSupport::TimeZone['UTC']
     now = Time.current.in_time_zone(zone)
