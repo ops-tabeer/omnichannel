@@ -1,5 +1,6 @@
 class Jivo::Prompts::AssistantPrompt
   include Jivo::Prompts::Concerns::GuidelinesFormatter
+  include Jivo::Prompts::Concerns::CurrentTimeFormatter
 
   pattr_initialize [:assistant!, :state]
 
@@ -52,6 +53,7 @@ class Jivo::Prompts::AssistantPrompt
       #{custom_response_guidelines_section}
       #{guardrails_section}#{guardrail_handoff_note}
 
+      #{current_time_section}
       #{preloaded_knowledge_section}
       #{conversation_section}
       #{contact_memory_section}

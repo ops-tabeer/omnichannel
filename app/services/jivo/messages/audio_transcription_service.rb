@@ -1,8 +1,6 @@
 require 'net/http'
 
 class Jivo::Messages::AudioTranscriptionService
-  WHISPER_MODEL = 'whisper-1'.freeze
-  FALLBACK_MODEL = 'gpt-4o-mini-transcribe'.freeze
   OPENAI_TRANSCRIPTION_URL = 'https://api.openai.com/v1/audio/transcriptions'.freeze
   REQUEST_TIMEOUT = 90
 
@@ -27,10 +25,16 @@ class Jivo::Messages::AudioTranscriptionService
 
   def transcribe
     temp_path = write_audio_to_temp_file
-    post_to_whisper(temp_path, model: WHISPER_MODEL)
-  rescue StandardError => e
-    Rails.logger.warn "[JIVO] Whisper primary model failed (#{WHISPER_MODEL}): #{e.message}; retrying with #{FALLBACK_MODEL}"
-    post_to_whisper(temp_path, model: FALLBACK_MODEL)
+    model = Jivo::ModelSettings.transcription_model
+    begin
+      post_to_whisper(temp_path, model: model)
+    rescue StandardError => e
+      raise if model == Jivo::ModelSettings::TRANSCRIPTION_MODEL
+
+      # A configured model that fails falls back to the default once.
+      Rails.logger.warn "[JIVO] Transcription model failed (#{model}): #{e.message}; retrying with #{Jivo::ModelSettings::TRANSCRIPTION_MODEL}"
+      post_to_whisper(temp_path, model: Jivo::ModelSettings::TRANSCRIPTION_MODEL)
+    end
   ensure
     FileUtils.rm_f(temp_path) if temp_path
   end
@@ -49,7 +53,7 @@ class Jivo::Messages::AudioTranscriptionService
     path
   end
 
-  def post_to_whisper(file_path, model: WHISPER_MODEL)
+  def post_to_whisper(file_path, model:)
     uri = URI.parse(OPENAI_TRANSCRIPTION_URL)
     boundary = "JivoAudio-#{SecureRandom.hex(8)}"
 

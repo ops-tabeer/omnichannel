@@ -2,7 +2,6 @@ require 'net/http'
 
 class Jivo::Messages::ImageOcrService
   OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions'.freeze
-  OCR_MODEL = 'gpt-4o-mini'.freeze
   REQUEST_TIMEOUT = 60
 
   pattr_initialize [:attachment!, :assistant!]
@@ -52,7 +51,7 @@ class Jivo::Messages::ImageOcrService
 
   def body_for(url)
     {
-      model: OCR_MODEL,
+      model: Jivo::ModelSettings.image_model,
       temperature: 0,
       messages: [
         { role: 'system', content: system_prompt },
