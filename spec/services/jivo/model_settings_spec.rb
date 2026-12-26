@@ -9,7 +9,7 @@ RSpec.describe Jivo::ModelSettings do
     it 'uses the built-in models when the settings are blank' do
       expect(described_class.default_model).to eq('gpt-4.1-mini')
       expect(described_class.utility_model).to eq('gpt-4.1-mini')
-      expect(described_class.vision_model).to eq('gpt-4.1-mini')
+      expect(described_class.vision_model).to eq('gpt-4o-mini')
       expect(described_class.transcription_model).to eq('gpt-4o-mini-transcribe')
     end
   end
@@ -23,6 +23,11 @@ RSpec.describe Jivo::ModelSettings do
       expect(described_class.default_model).to eq('gpt-4.1')
       expect(described_class.utility_model).to eq('gpt-4o-mini')
       expect(described_class.transcription_model).to eq('gpt-4o-transcribe')
+    end
+
+    it 'uses a configured utility model for images only when it can read images' do
+      set_config('JIVO_UTILITY_MODEL', 'gpt-4.1')
+      expect(described_class.vision_model).to eq('gpt-4.1')
     end
 
     it 'falls back to gpt-4o-mini for images when the utility model cannot read images' do

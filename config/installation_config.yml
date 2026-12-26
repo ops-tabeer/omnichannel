@@ -217,17 +217,14 @@
 - name: JIVO_DEFAULT_MODEL
   display_title: 'JIVO Default Model'
   description: 'OpenAI model for JIVO assistants that have no model chosen. Blank uses gpt-4.1-mini.'
-  value: 'gpt-4.1-mini'
   locked: false
 - name: JIVO_UTILITY_MODEL
   display_title: 'JIVO Utility Model'
-  description: 'OpenAI model for FAQ search translation and image reading, on every message. Keep it cheap. A model without image support falls back to gpt-4o-mini for images. Blank uses gpt-4.1-mini.'
-  value: 'gpt-4.1-mini'
+  description: 'OpenAI model for FAQ search translation and image reading, on every message. Keep it cheap. Blank uses gpt-4.1-mini for translation and gpt-4o-mini for images; a model without image support also leaves images on gpt-4o-mini.'
   locked: false
 - name: JIVO_TRANSCRIPTION_MODEL
   display_title: 'JIVO Transcription Model'
   description: 'OpenAI model for voice-note transcription. Blank uses gpt-4o-mini-transcribe.'
-  value: 'gpt-4o-mini-transcribe'
   locked: false
 - name: CAPTAIN_CLOUD_PLAN_LIMITS
   display_title: 'Captain Cloud Plan Limits'

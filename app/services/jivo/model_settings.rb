@@ -5,8 +5,8 @@ module Jivo::ModelSettings
   DEFAULT_MODEL = 'gpt-4.1-mini'.freeze
   UTILITY_MODEL = 'gpt-4.1-mini'.freeze
   TRANSCRIPTION_MODEL = 'gpt-4o-mini-transcribe'.freeze
-  # Used for image reading when the utility model cannot read images.
-  VISION_FALLBACK_MODEL = 'gpt-4o-mini'.freeze
+  # Image reading keeps this model unless JIVO_UTILITY_MODEL is set to a model that can read images.
+  VISION_MODEL = 'gpt-4o-mini'.freeze
 
   NON_VISION_MODEL_PATTERNS = [
     /\Agpt-3\.5/i,
@@ -31,8 +31,8 @@ module Jivo::ModelSettings
   end
 
   def vision_model
-    model = utility_model
-    vision_capable?(model) ? model : VISION_FALLBACK_MODEL
+    configured = setting('JIVO_UTILITY_MODEL', nil)
+    configured.present? && vision_capable?(configured) ? configured : VISION_MODEL
   end
 
   # Voice notes.
