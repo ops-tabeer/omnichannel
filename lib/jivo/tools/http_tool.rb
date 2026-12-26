@@ -33,15 +33,14 @@ class Jivo::Tools::HttpTool < Agents::Tool
 
   def execute_http_request(url, body, tool_context)
     uri = URI.parse(url)
-    dns_validator = Jivo::Tools::DnsValidator.new(uri.host).validate!
+    checked_ip = Jivo::Tools::DnsValidator.new(uri.host).validate!.ip_address
 
-    http = build_http_client(uri)
+    http = build_http_client(uri, checked_ip)
 
     request = build_http_request(uri, body)
     apply_authentication(request)
     apply_metadata_headers(request, tool_context)
 
-    dns_validator.reverify!
     response = http.request(request)
     raise "HTTP request failed with status #{response.code}" unless response.is_a?(Net::HTTPSuccess)
 
@@ -49,8 +48,12 @@ class Jivo::Tools::HttpTool < Agents::Tool
     response
   end
 
-  def build_http_client(uri)
+  # Connects to the address the DNS check approved; the hostname is still used for TLS (SNI,
+  # certificate) and the Host header. Hosts behind Cloudflare rotate addresses between lookups,
+  # so a second lookup must not be compared with the first (2026-12-26).
+  def build_http_client(uri, ip_address)
     http = Net::HTTP.new(uri.host, uri.port)
+    http.ipaddr = ip_address.to_s
     http.use_ssl = uri.scheme == 'https'
     http.read_timeout = 30
     http.open_timeout = 10

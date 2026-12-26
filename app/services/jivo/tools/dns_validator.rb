@@ -1,5 +1,6 @@
 class Jivo::Tools::DnsValidator
   PRIVATE_IP_RANGES = [
+    IPAddr.new('0.0.0.0/8'),
     IPAddr.new('127.0.0.0/8'),
     IPAddr.new('10.0.0.0/8'),
     IPAddr.new('172.16.0.0/12'),
@@ -13,7 +14,6 @@ class Jivo::Tools::DnsValidator
   class Error < StandardError; end
   class PrivateIpBlocked < Error; end
   class ResolutionFailed < Error; end
-  class RebindingDetected < Error; end
 
   attr_reader :hostname, :ip_address
 
@@ -21,26 +21,22 @@ class Jivo::Tools::DnsValidator
     @hostname = hostname
   end
 
+  # Resolves the host once and checks the address is public. The caller must connect to
+  # ip_address (not the hostname), so the request cannot reach an address that was not checked.
   def validate!
     @ip_address = resolve_ip
     ensure_public!(@ip_address)
     self
   end
 
-  def reverify!
-    raise Error, 'validate! must be called before reverify!' if @ip_address.nil?
-
-    current = resolve_ip
-    return if current == @ip_address
-
-    raise RebindingDetected,
-          "DNS rebinding detected: #{@hostname} resolved to #{@ip_address} initially but #{current} on re-check"
-  end
-
   private
 
+  # Prefers IPv4: the connection goes to this one address, and our Docker hosts may lack IPv6.
   def resolve_ip
-    IPAddr.new(Resolv.getaddress(@hostname))
+    addresses = Resolv.getaddresses(@hostname).map { |address| IPAddr.new(address) }
+    raise Resolv::ResolvError, 'no address' if addresses.empty?
+
+    addresses.find(&:ipv4?) || addresses.first
   rescue Resolv::ResolvError, SocketError => e
     raise ResolutionFailed, "DNS resolution failed for #{@hostname}: #{e.message}"
   end
