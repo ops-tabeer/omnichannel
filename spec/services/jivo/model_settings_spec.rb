@@ -8,39 +8,46 @@ RSpec.describe Jivo::ModelSettings do
   describe 'defaults' do
     it 'uses the built-in models when the settings are blank' do
       expect(described_class.default_model).to eq('gpt-4.1-mini')
-      expect(described_class.utility_model).to eq('gpt-4.1-mini')
-      expect(described_class.vision_model).to eq('gpt-4o-mini')
+      expect(described_class.translation_model).to eq('gpt-4.1-mini')
+      expect(described_class.image_model).to eq('gpt-4o-mini')
       expect(described_class.transcription_model).to eq('gpt-4o-mini-transcribe')
+    end
+
+    it 'ships the same values pre-filled in the installation config' do
+      seeded = YAML.load_file(Rails.root.join('config/installation_config.yml')).to_h { |c| [c['name'], c['value']] }
+
+      expect(seeded.values_at('JIVO_DEFAULT_MODEL', 'JIVO_TRANSLATION_MODEL', 'JIVO_IMAGE_MODEL', 'JIVO_TRANSCRIPTION_MODEL'))
+        .to eq(%w[gpt-4.1-mini gpt-4.1-mini gpt-4o-mini gpt-4o-mini-transcribe])
     end
   end
 
   describe 'settings' do
-    it 'reads each model from its installation config' do
+    it 'reads each model from its own installation config' do
       set_config('JIVO_DEFAULT_MODEL', 'gpt-4.1')
-      set_config('JIVO_UTILITY_MODEL', 'gpt-4o-mini')
+      set_config('JIVO_TRANSLATION_MODEL', 'gpt-4o-mini')
+      set_config('JIVO_IMAGE_MODEL', 'gpt-4.1')
       set_config('JIVO_TRANSCRIPTION_MODEL', 'gpt-4o-transcribe')
 
       expect(described_class.default_model).to eq('gpt-4.1')
-      expect(described_class.utility_model).to eq('gpt-4o-mini')
+      expect(described_class.translation_model).to eq('gpt-4o-mini')
+      expect(described_class.image_model).to eq('gpt-4.1')
       expect(described_class.transcription_model).to eq('gpt-4o-transcribe')
     end
 
-    it 'uses a configured utility model for images only when it can read images' do
-      set_config('JIVO_UTILITY_MODEL', 'gpt-4.1')
-      expect(described_class.vision_model).to eq('gpt-4.1')
+    it 'keeps images on gpt-4o-mini when the image setting is a model that cannot read images' do
+      set_config('JIVO_IMAGE_MODEL', 'gpt-4.1-nano')
+      expect(described_class.image_model).to eq('gpt-4o-mini')
     end
 
-    it 'falls back to gpt-4o-mini for images when the utility model cannot read images' do
-      set_config('JIVO_UTILITY_MODEL', 'gpt-4.1-nano')
-
-      expect(described_class.utility_model).to eq('gpt-4.1-nano')
-      expect(described_class.vision_model).to eq('gpt-4o-mini')
+    it 'changing the translation model does not change image reading' do
+      set_config('JIVO_TRANSLATION_MODEL', 'gpt-4.1')
+      expect(described_class.image_model).to eq('gpt-4o-mini')
     end
   end
 
   it 'ignores surrounding spaces in a setting' do
-    set_config('JIVO_UTILITY_MODEL', '  gpt-4o-mini ')
-    expect(described_class.utility_model).to eq('gpt-4o-mini')
+    set_config('JIVO_TRANSLATION_MODEL', '  gpt-4o-mini ')
+    expect(described_class.translation_model).to eq('gpt-4o-mini')
   end
 
   describe 'assistants' do

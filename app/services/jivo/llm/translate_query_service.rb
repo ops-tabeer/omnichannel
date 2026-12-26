@@ -52,7 +52,7 @@ class Jivo::Llm::TranslateQueryService
     request['Content-Type'] = 'application/json'
     request['Authorization'] = "Bearer #{assistant.effective_openai_api_key}"
     request.body = {
-      model: Jivo::ModelSettings.utility_model,
+      model: Jivo::ModelSettings.translation_model,
       messages: [
         { role: 'system', content: system_prompt(target_language) },
         { role: 'user', content: query }

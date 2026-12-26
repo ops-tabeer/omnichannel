@@ -1,12 +1,12 @@
-# OpenAI models JIVO uses outside the per-assistant "OpenAI Model" field. Each one is a Super Admin
-# installation config, so it can change without a deploy; the default applies when it is blank.
+# OpenAI models JIVO uses outside the per-assistant "OpenAI Model" field. Each job has its own Super Admin
+# installation config, pre-filled with today's model; it changes without a deploy and a blank value falls
+# back to the same default.
 # The embedding model is deliberately not here: stored FAQ vectors only match the model that made them.
 module Jivo::ModelSettings
   DEFAULT_MODEL = 'gpt-4.1-mini'.freeze
-  UTILITY_MODEL = 'gpt-4.1-mini'.freeze
+  TRANSLATION_MODEL = 'gpt-4.1-mini'.freeze
+  IMAGE_MODEL = 'gpt-4o-mini'.freeze
   TRANSCRIPTION_MODEL = 'gpt-4o-mini-transcribe'.freeze
-  # Image reading keeps this model unless JIVO_UTILITY_MODEL is set to a model that can read images.
-  VISION_MODEL = 'gpt-4o-mini'.freeze
 
   NON_VISION_MODEL_PATTERNS = [
     /\Agpt-3\.5/i,
@@ -25,14 +25,15 @@ module Jivo::ModelSettings
     setting('JIVO_DEFAULT_MODEL', DEFAULT_MODEL)
   end
 
-  # FAQ search translation and image reading.
-  def utility_model
-    setting('JIVO_UTILITY_MODEL', UTILITY_MODEL)
+  # FAQ search translation, on every customer message.
+  def translation_model
+    setting('JIVO_TRANSLATION_MODEL', TRANSLATION_MODEL)
   end
 
-  def vision_model
-    configured = setting('JIVO_UTILITY_MODEL', nil)
-    configured.present? && vision_capable?(configured) ? configured : VISION_MODEL
+  # Reading images customers send. A model that cannot read images keeps the default instead.
+  def image_model
+    model = setting('JIVO_IMAGE_MODEL', IMAGE_MODEL)
+    vision_capable?(model) ? model : IMAGE_MODEL
   end
 
   # Voice notes.

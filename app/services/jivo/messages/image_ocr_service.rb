@@ -51,7 +51,7 @@ class Jivo::Messages::ImageOcrService
 
   def body_for(url)
     {
-      model: Jivo::ModelSettings.vision_model,
+      model: Jivo::ModelSettings.image_model,
       temperature: 0,
       messages: [
         { role: 'system', content: system_prompt },
