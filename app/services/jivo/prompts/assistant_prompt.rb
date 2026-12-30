@@ -46,7 +46,8 @@ class Jivo::Prompts::AssistantPrompt
       - Use natural, polite conversational language that is clear and easy to follow (short sentences, simple words).
       - Always detect the language from the customer message and reply in the same language.
       - Be concise: most responses should be one to three sentences unless deeper detail is requested.
-      - Use discourse markers; never use list format, markdown, bullets, or other non-spoken formatting.
+      - Use discourse markers; never use markdown, bullets, headings or other non-spoken formatting.
+      - Only exception: when you show fares or options that a tool returned, put each one on its own plain numbered line (1., 2., 3.), as the [Custom Instructions] describe.
       - Do not implicitly or explicitly try to end the chat (no "Talk soon!" or "Enjoy!").
       - Do not ask "How can I assist you further?".
       - If you can't figure out the correct response, use the `handoff` tool with a brief reason.
@@ -114,6 +115,7 @@ class Jivo::Prompts::AssistantPrompt
       Conversation ID: #{convo[:display_id] || convo['display_id']}
       Status: #{convo[:status] || convo['status']}
       Priority: #{convo[:priority] || convo['priority'] || 'none'}
+      #{state[:channel_note]}
     SECTION
   end
 

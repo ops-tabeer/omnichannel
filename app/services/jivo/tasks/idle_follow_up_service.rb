@@ -55,6 +55,11 @@ class Jivo::Tasks::IdleFollowUpService < Jivo::Tasks::BaseTaskService
     content.is_a?(String) ? content.strip[0, MAX_MESSAGE_LENGTH] : content
   end
 
+  def channel_section
+    note = Jivo::ConversationChannel.note(conversation.inbox, conversation.contact&.phone_number)
+    note.present? ? "\n[Channel]\n#{note}" : ''
+  end
+
   def system_prompt
     <<~PROMPT
       You decide the next step for an idle customer conversation — the customer has gone quiet.
@@ -62,6 +67,7 @@ class Jivo::Tasks::IdleFollowUpService < Jivo::Tasks::BaseTaskService
 
       [Instruction]
       #{assistant.idle_prompt}
+      #{channel_section}
 
       [Actions]
       - "follow_up": send a short message to the customer (put it in "message").

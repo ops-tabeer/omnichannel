@@ -108,6 +108,7 @@ class Jivo::Assistant::AgentRunnerService
 
   def apply_conversation_state!(state)
     state[:conversation] = conversation.attributes.symbolize_keys.slice(*CONVERSATION_STATE_ATTRIBUTES)
+    state[:channel_note] = Jivo::ConversationChannel.note(conversation.inbox, conversation.contact&.phone_number)
     state[:contact] = conversation.contact.attributes.symbolize_keys.slice(*CONTACT_STATE_ATTRIBUTES) if conversation.contact
   end
 
