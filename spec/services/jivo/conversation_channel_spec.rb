@@ -12,6 +12,12 @@ RSpec.describe Jivo::ConversationChannel do
     expect(described_class.note(api_inbox('evolution_api' => true))).to include('never ask for a WhatsApp number')
   end
 
+  it 'puts the customer number in the WhatsApp note' do
+    note = described_class.note(api_inbox('evolution_api' => true), '+971501234567')
+
+    expect(note).to include('own WhatsApp number, +971501234567, so they have already given it')
+  end
+
   it 'does not treat a plain API inbox as WhatsApp' do
     expect(described_class.for(api_inbox({}))).to be_nil
   end

@@ -56,7 +56,7 @@ class Jivo::Tasks::IdleFollowUpService < Jivo::Tasks::BaseTaskService
   end
 
   def channel_section
-    note = Jivo::ConversationChannel.note(conversation.inbox)
+    note = Jivo::ConversationChannel.note(conversation.inbox, conversation.contact&.phone_number)
     note.present? ? "\n[Channel]\n#{note}" : ''
   end
 
