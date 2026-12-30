@@ -114,6 +114,7 @@ class Jivo::Prompts::AssistantPrompt
       Conversation ID: #{convo[:display_id] || convo['display_id']}
       Status: #{convo[:status] || convo['status']}
       Priority: #{convo[:priority] || convo['priority'] || 'none'}
+      #{state[:channel_note]}
     SECTION
   end
 
